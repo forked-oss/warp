@@ -15,8 +15,10 @@ use warpui::{App, ViewHandle};
 
 use crate::context_chips::prompt_type::PromptType;
 use crate::editor::InteractionState;
+use crate::terminal::model::ansi::{BootstrappedValue, Handler as _, InitShellValue};
 
 use crate::terminal::model::blocks::{ToTotalIndex as _, INLINE_BANNER_HEIGHT};
+use crate::terminal::model::terminal_model::TerminalInputState;
 use crate::terminal::view::shared_session::test_utils::terminal_view_for_viewer;
 use crate::terminal::TerminalView;
 use crate::test_util::add_window_with_terminal;
@@ -470,6 +472,19 @@ fn cloud_mode_terminal_for_test(app: &mut App) -> ViewHandle<TerminalView> {
     terminal
 }
 
+fn bootstrap_terminal_view_for_test(view: &mut TerminalView) {
+    let mut model = view.model.lock();
+    model.init_shell(InitShellValue {
+        session_id: 0.into(),
+        shell: "zsh".to_owned(),
+        ..Default::default()
+    });
+    model.bootstrapped(BootstrappedValue {
+        shell: "zsh".to_owned(),
+        ..Default::default()
+    });
+}
+
 #[test]
 fn test_on_session_share_ended_enables_followup_input_without_tombstone_for_owned_ambient_session()
 {
@@ -555,6 +570,54 @@ fn test_on_session_share_ended_inserts_tombstone_for_owned_ambient_session_witho
                     .interaction_state(ctx),
                 InteractionState::Selectable
             );
+            let model = view.model.lock();
+            assert!(!view.should_publish_shared_session_input_editor_update(&model, ctx));
+        });
+    });
+}
+
+#[test]
+fn test_shared_session_input_editor_update_publish_guard_allows_input_editor_state() {
+    let _setup_v2_flag = FeatureFlag::CloudModeSetupV2.override_enabled(false);
+
+    App::test((), |mut app| async move {
+        let terminal = terminal_view_for_viewer(&mut app);
+        terminal.update(&mut app, |view, _| {
+            bootstrap_terminal_view_for_test(view);
+        });
+
+        terminal.read(&app, |view, ctx| {
+            let model = view.model.lock();
+            assert!(matches!(
+                model.terminal_input_state(),
+                TerminalInputState::InputEditor
+            ));
+            assert!(view.should_publish_shared_session_input_editor_update(&model, ctx));
+        });
+    });
+}
+
+#[test]
+fn test_shared_session_input_editor_update_publish_guard_rejects_long_running_state() {
+    let _setup_v2_flag = FeatureFlag::CloudModeSetupV2.override_enabled(false);
+
+    App::test((), |mut app| async move {
+        let terminal = terminal_view_for_viewer(&mut app);
+
+        terminal.update(&mut app, |view, _| {
+            bootstrap_terminal_view_for_test(view);
+            view.model
+                .lock()
+                .simulate_long_running_block("sleep 10", "running");
+        });
+
+        terminal.read(&app, |view, ctx| {
+            let model = view.model.lock();
+            assert!(matches!(
+                model.terminal_input_state(),
+                TerminalInputState::LongRunningCommand
+            ));
+            assert!(!view.should_publish_shared_session_input_editor_update(&model, ctx));
         });
     });
 }

@@ -3004,6 +3004,35 @@ impl TerminalView {
         }
     }
 
+    /// Returns whether local input-editor CRDT edits should be published to the shared-session
+    /// sharer. Viewer-local editor events can still fire from ended/setup-only surfaces, where
+    /// sending them upstream would be rejected and surfaced back as edit failures. Keep this
+    /// scoped to editor-buffer updates so direct PTY input paths remain unaffected.
+    pub(crate) fn should_publish_shared_session_input_editor_update(
+        &self,
+        model: &TerminalModel,
+        app: &AppContext,
+    ) -> bool {
+        if self.conversation_ended_tombstone_view_id.is_some() {
+            return false;
+        }
+
+        if !matches!(
+            model.terminal_input_state(),
+            TerminalInputState::InputEditor | TerminalInputState::NotBootstrapped
+        ) {
+            return false;
+        }
+
+        !(FeatureFlag::CloudModeSetupV2.is_enabled()
+            && ambient_agent::is_cloud_agent_pre_first_exchange(
+                self.ambient_agent_view_model.as_ref(),
+                &self.agent_view_controller,
+                model,
+                app,
+            ))
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         resources: TerminalViewResources,
