@@ -1,0 +1,19 @@
+{
+  "runId": "run-2026-05-24T020200Z",
+  "repo": "warp",
+  "repoPath": "/agent/repos/warp",
+  "workspaceDir": "/agent/repos/warp",
+  "commit": "bed77f744e8f68e7c00ac30e58f365d82ff4ef5a",
+  "startedAt": "2026-05-24T02:10:17Z",
+  "endedAt": "2026-05-24T02:10:19Z",
+  "pipeline": "weekly-substitute-v1",
+  "skipReasons": {
+    "sast": "orchestrate pipeline scripts/cli not deployed in workspace",
+    "orchestrate_post_run": "scripts/cli/orchestrate_post_run.sh not found",
+    "validate_phase_output": "scripts/cli/validate_phase_output.py not found"
+  },
+  "truePositives": {"CRITICAL": 3, "HIGH": 10, "MEDIUM": 3, "LOW": 2},
+  "phasesCompleted": ["pattern_scan", "dependency_audit_partial"],
+  "phasesSkipped": ["sast_cache", "sast_ci", "sast_db", "sast_local", "orchestrate_post_run"],
+  "note": "/audit full pipeline (scripts/cli) not present; lightweight substitute executed."
+}
